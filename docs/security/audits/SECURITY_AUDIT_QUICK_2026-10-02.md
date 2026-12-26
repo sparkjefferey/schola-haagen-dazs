@@ -3,7 +3,7 @@
 - **审计对象**：沙藏学馆全站（`app/`、`lib/`、`middleware.ts`、`next.config.mjs`、`scripts/`、部署配置、Git 历史）
 - **审计方式**：静态代码审读 + `npm audit` 依赖扫描 + Git 全历史密钥扫描（147 个提交）
 - **总体结论**：**代码层未发现高危漏洞**。认证、注入、XSS、越权、上传、CSRF、限流各条线均为闭环，此前多轮加固（V1/V3/V5/W6 等标记）有效。需处理的问题为 **1 个依赖漏洞、1 个构建上下文卫生问题、若干低危加固项**。
-- **本报告只含结论与方案，代码尚未改动。** 每项方案均给出可直接落地的改动点与验证方法。
+- **代码与脚本侧 F1–F7 加固已于本地修复分支落地（含 2026-12 依赖补丁升级）**；F2 的 `docker builder prune` / 部署钥轮换与 F7 的一次性历史文件清理仍需在生产服务器执行。
 
 ---
 
@@ -11,13 +11,13 @@
 
 | 编号 | 等级 | 问题 | 位置 | 状态 |
 |---|---|---|---|---|
-| F1 | 中高 | nodemailer 9.x 存在 HIGH 级已披露漏洞（凭据泄漏 + 多条 DoS） | `package.json` | 待修复 |
-| F2 | 中 | `.dockerignore` 缺项，部署私钥与库备份进入 Docker 构建上下文 | `.dockerignore`、`Dockerfile` | 待修复 |
-| F3 | 低 | 登录接口时序差异可枚举用户名 | `lib/actions.ts:256` | 待修复 |
-| F4 | 低 | 会话 token 明文入库，库/备份泄漏即等于会话泄漏 | `lib/auth.ts` | 待修复 |
-| F5 | 低·加固 | 口令下限仅 6 位 | `lib/actions.ts:145` 等 6 处 | 建议 |
-| F6 | 低·加固 | `ADMIN_INVITE` 用 `===` 比较，非常数时间 | `lib/actions.ts:176`、`908` | 建议 |
-| F7 | 低·运维 | 库备份目录权限与服务器 `.env.bak.*` 累积 | `update.sh`、服务器 | 建议 |
+| F1 | 中高 | nodemailer 等依赖存在已披露漏洞 | `package.json` | 已修复（升级至 10.6.11，并修复 next/sharp 等 5 项生产漏洞） |
+| F2 | 中 | `.dockerignore` 缺项，部署私钥与库备份进入 Docker 构建上下文 | `.dockerignore`、`Dockerfile` | 代码已修复（待服务器执行 `docker builder prune` 与轮换部署钥） |
+| F3 | 低 | 登录接口时序差异可枚举用户名 | `lib/actions.ts` | 已修复 |
+| F4 | 低 | 会话 token 明文入库，库/备份泄漏即等于会话泄漏 | `lib/auth.ts`、`lib/actions.ts` | 已修复（SHA-256 摘要 + 懒迁移） |
+| F5 | 低·加固 | 口令下限仅 6 位 | `lib/actions.ts` 等 6 处 | 已修复（≥8 位且非纯数字） |
+| F6 | 低·加固 | `ADMIN_INVITE` 用 `===` 比较，非常数时间 | `lib/governance.ts`、`lib/actions.ts` | 已修复 |
+| F7 | 低·运维 | 库备份目录权限与服务器 `.env.bak.*` 累积 | `update.sh`、`scripts/set-ai-key.sh` | 脚本已修复（待服务器执行一次性清理） |
 | F8 | 信息 | CSP `script-src 'unsafe-inline'`（已知待办） | `next.config.mjs` | 排期可选 |
 | F9 | 信息 | 登录退避在请求内 sleep 最长 60 秒（注释已写明的取舍） | `lib/actions.ts:241` | 可保持现状 |
 
