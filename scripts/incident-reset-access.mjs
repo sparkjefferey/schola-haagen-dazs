@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { randomBytes, scryptSync } from "node:crypto";
+import { randomBytes, randomInt, scryptSync } from "node:crypto";
 import Database from "better-sqlite3";
 
 function valueAfter(flag) {
@@ -29,9 +29,10 @@ function passwordWeakness(pw) {
 
 const GENERATED_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%^&*";
 function generatePassword(length = 20) {
-  const bytes = randomBytes(length);
   let pw = "";
-  for (let i = 0; i < length; i++) pw += GENERATED_ALPHABET[bytes[i] % GENERATED_ALPHABET.length];
+  for (let i = 0; i < length; i++) {
+    pw += GENERATED_ALPHABET[randomInt(0, GENERATED_ALPHABET.length)];
+  }
   return pw;
 }
 

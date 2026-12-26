@@ -1,0 +1,4 @@
+name: "Schola CodeQL Config"
+paths-ignore:
+  - "public/pdfjs/**"
+  - "docs/security/vendor/**"
