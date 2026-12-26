@@ -30,7 +30,7 @@ export default function ChangePasswordForm({ e, ok }: { e?: string; ok?: string 
         />
       </div>
       <div className="field" style={{ marginBottom: 10 }}>
-        <label style={{ fontSize: 13 }}>新口令（至少 6 位；建议 12 位以上）</label>
+        <label style={{ fontSize: 13 }}>新口令（至少 8 位、非纯数字；建议 12 位以上）</label>
         <input
           name="next"
           type="password"
@@ -46,7 +46,7 @@ export default function ChangePasswordForm({ e, ok }: { e?: string; ok?: string 
       <p className="meta" style={{ marginTop: 8, fontSize: 12, textAlign: "center" }}>
         改密后将注销你其他设备的登录，以防账号被盗用。
         {e === "pwd" && <span style={{ color: "var(--maroon)" }}> · 当前口令错误</span>}
-        {e === "pwdlen" && <span style={{ color: "var(--maroon)" }}> · 新口令至少 6 位</span>}
+        {e === "pwdlen" && <span style={{ color: "var(--maroon)" }}> · 新口令须至少 8 位且不能为纯数字</span>}
         {e === "pwdspace" && <span style={{ color: "var(--maroon)" }}> · 新口令首尾不能有空格</span>}
         {e === "pwdsame" && <span style={{ color: "var(--maroon)" }}> · 新口令不能与旧口令相同</span>}
         {ok === "pwd" && <span style={{ color: "var(--gold-deep)" }}> · 口令已更新</span>}

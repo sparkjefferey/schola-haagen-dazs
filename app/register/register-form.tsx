@@ -42,7 +42,8 @@ function collectErrors(fd: FormData, tab: "scholar" | "admin"): Record<string, s
 
   if (!password) errors.password = "这一栏还没填：请设置口令。";
   else if (password !== password.trim()) errors.password = "口令首尾不能有空格，请去掉首尾空格。";
-  else if (password.length < 6) errors.password = "口令至少 6 位。";
+  else if (password.length < 8) errors.password = "口令至少 8 位。";
+  else if (/^\d+$/.test(password)) errors.password = "口令不能为纯数字，请加入字母或符号。";
 
   if (email && !EMAIL_RE.test(email)) errors.email = "邮箱格式不正确，例如 you@example.com。";
 
@@ -351,7 +352,7 @@ export default function RegisterForm({
             id="r-pass"
             name="password"
             type="password"
-            placeholder="至少 6 位；建议 12 位以上"
+            placeholder="至少 8 位（非纯数字）；建议 12 位以上"
             className={fieldErrors.password ? "input-invalid" : undefined}
             {...aria("password")}
             onChange={(e) => {

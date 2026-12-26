@@ -6,6 +6,7 @@ import { db, DISCIPLINES, FORUM_CATEGORIES, nextManuscriptCode, findUsernameClai
 import {
   hashPassword,
   verifyPassword,
+  sessionTokenDigest,
   createSession,
   destroySession,
   setSessionCookie,
@@ -19,7 +20,7 @@ import {
   recordFailedAttempt,
   clearFailedAttempts,
 } from "@/lib/auth";
-import { logAudit, consumeInvite, createInviteCode } from "@/lib/governance";
+import { logAudit, consumeInvite, createInviteCode, safeEnvInvite } from "@/lib/governance";
 import { CONTENT_KEYS } from "@/lib/content";
 import { sendSystemMessage } from "@/lib/messages";
 import { notifyThreadReply, notifyPaperTip } from "@/lib/notifications";
@@ -99,6 +100,8 @@ const DAY_MS = 24 * HOUR_MS;
 const LOGIN_WINDOW_MS = 15 * 60_000;
 const IP_DEVICE_FAILS = 10;
 const USER_GLOBAL_FAILS = 15;
+/** 时序抹平：查无此人时也对哑哈希跑一遍 scrypt，使两种登录失败耗时一致，防止枚举用户名。 */
+const DUMMY_PASSWORD_HASH = hashPassword("schola-timing-equalizer");
 
 function accountAgeMs(createdAt: string): number {
   const normalized = createdAt.endsWith("Z") ? createdAt : `${createdAt}Z`;
@@ -144,7 +147,9 @@ export async function registerUser(formData: FormData) {
   if (!USERNAME_RE.test(username)) redirect(`/register?e=user${roleTab}`);
   // 口令首尾禁止空格（含全角空格等所有首尾空白）：避免"复制粘贴带空格"导致日后登录对不上
   if (password !== password.trim()) redirect(`/register?e=passspace${roleTab}`);
-  if (password.length < 6 || password.length > 256) redirect(`/register?e=pass${roleTab}`);
+  if (password.length < 8 || password.length > 256 || /^\d+$/.test(password)) {
+    redirect(`/register?e=pass${roleTab}`);
+  }
   // 邮箱：格式粗校验（不收邮件时不强求，但填了就必须是合法格式）；用于接收口令安全提醒等系统邮件。
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) redirect(`/register?e=email${roleTab}`);
   if (role !== "admin" && role !== "scholar") redirect("/register?e=user");
@@ -175,7 +180,7 @@ export async function registerUser(formData: FormData) {
   if (role === "admin") {
     const valid =
       consumeInvite(invite, "admin") ||
-      (!!process.env.ADMIN_INVITE && process.env.ADMIN_INVITE === invite);
+      safeEnvInvite(invite, process.env.ADMIN_INVITE);
     if (!valid) redirect(`/register?e=invite${roleTab}`);
     logAudit(null, "admin.register", username, "凭邀请函注册管理者");
   }
@@ -243,6 +248,7 @@ export async function loginAction(formData: FormData) {
   }
 
   const row = db.prepare("SELECT * FROM users WHERE username = ?").get(username) as any;
+  if (!row) verifyPassword(password, DUMMY_PASSWORD_HASH);
   if (!row || !verifyPassword(password, row.password_hash)) {
     consumeFixedWindow(ipKey, IP_DEVICE_FAILS, LOGIN_WINDOW_MS);
     consumeFixedWindow(`login:user:${username}`, USER_GLOBAL_FAILS, LOGIN_WINDOW_MS);
@@ -903,11 +909,13 @@ export async function claimAdminAction(formData: FormData) {
   if (me.role === "admin") redirect(`/users/${enc(me.username)}`);
   if (me.status !== "active") redirect(`/users/${enc(me.username)}`);
 
-  const code = String(formData.get("invite") ?? "").trim().toUpperCase();
+  const rawInvite = String(formData.get("invite") ?? "").trim();
+  const code = rawInvite.toUpperCase();
   // 只允许 R- 开头的管理者邀请函；开放 ADMIN_INVITE 环境变量时也可作为通用凭据
   const valid =
     consumeInvite(code, "admin") ||
-    (!!process.env.ADMIN_INVITE && process.env.ADMIN_INVITE.trim() !== "" && process.env.ADMIN_INVITE === code);
+    safeEnvInvite(rawInvite, process.env.ADMIN_INVITE) ||
+    safeEnvInvite(code, process.env.ADMIN_INVITE);
   if (!valid) redirect(`/users/${enc(me.username)}?e=invite`);
 
   db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(me.id);
@@ -928,14 +936,17 @@ export async function changePasswordAction(formData: FormData) {
     redirect(`/users/${enc(me.username)}?e=pwd`);
   }
   if (next !== next.trim()) redirect(`/users/${enc(me.username)}?e=pwdspace`);
-  if (next.length < 6 || next.length > 256) redirect(`/users/${enc(me.username)}?e=pwdlen`);
+  if (next.length < 8 || next.length > 256 || /^\d+$/.test(next)) {
+    redirect(`/users/${enc(me.username)}?e=pwdlen`);
+  }
   if (next === current) redirect(`/users/${enc(me.username)}?e=pwdsame`);
 
   db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(hashPassword(next), me.id);
   // 改密后吊销其他设备的会话，只保留当前会话，防止被盗用
   const store = (await import("next/headers")).cookies;
   const token = (await store()).get("schola_session")?.value;
-  db.prepare("DELETE FROM sessions WHERE user_id = ? AND token IS NOT ?").run(me.id, token ?? "__none__");
+  const keepDigest = token ? sessionTokenDigest(token) : "__none__";
+  db.prepare("DELETE FROM sessions WHERE user_id = ? AND token IS NOT ?").run(me.id, keepDigest);
   logAudit(me.id, "account.password", `@${me.username}`, "自助修改口令（其余会话已吊销）");
 
   // 弱口令提醒：若新口令仍为「弱」等级，双通道（站内消息 + 真邮件）提示其加强。

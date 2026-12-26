@@ -1,4 +1,4 @@
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db, toSafeUser, userMapper, type SafeUser } from "./db";
@@ -84,18 +84,26 @@ function expireAt(days: number): string {
   return new Date(Date.now() + days * 24 * 3600 * 1000).toISOString();
 }
 
+/** 会话小票在库中只存 SHA-256 摘要：库文件或备份泄漏时不直接等同于有效会话。 */
+export function sessionTokenDigest(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
 export function createSession(userId: number): string {
   const token = randomBytes(32).toString("hex");
   db.prepare("INSERT INTO sessions (user_id, token, expires_at) VALUES (?, ?, ?)").run(
     userId,
-    token,
+    sessionTokenDigest(token),
     expireAt(SESSION_DAYS),
   );
   return token;
 }
 
 export function destroySession(token: string) {
-  db.prepare("DELETE FROM sessions WHERE token = ?").run(token);
+  db.prepare("DELETE FROM sessions WHERE token = ? OR token = ?").run(
+    sessionTokenDigest(token),
+    token,
+  );
 }
 
 /** 吊销某成员的全部会话（封禁/除籍时调用） */
@@ -114,9 +122,24 @@ export async function getSessionUser(): Promise<SafeUser | null> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const session = db
+  const now = new Date().toISOString();
+  const digest = sessionTokenDigest(token);
+  let session = db
     .prepare("SELECT user_id FROM sessions WHERE token = ? AND expires_at > ?")
-    .get(token, new Date().toISOString()) as { user_id: number } | undefined;
+    .get(digest, now) as { user_id: number } | undefined;
+  if (!session) {
+    // 懒迁移：升级前按明文存的旧小票，命中后顺手转为摘要（幂等、无需停机）
+    session = db
+      .prepare("SELECT user_id FROM sessions WHERE token = ? AND expires_at > ?")
+      .get(token, now) as { user_id: number } | undefined;
+    if (session) {
+      try {
+        db.prepare("UPDATE sessions SET token = ? WHERE token = ?").run(digest, token);
+      } catch {
+        // 并发请求已迁移同一旧小票时忽略冲突
+      }
+    }
+  }
   if (!session) return null;
   return lookupUser(session.user_id);
 }

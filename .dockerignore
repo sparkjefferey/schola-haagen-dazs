@@ -15,3 +15,15 @@ assets/design-refs
 .env.example
 npm-debug.log
 .DS_Store
+
+# 私钥、备份与本地文档绝不进入构建上下文
+.deploy-keys
+backups
+docs
+.claude
+.workbuddy-ai
+.github
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.env.bak.*
