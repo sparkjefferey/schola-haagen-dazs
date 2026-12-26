@@ -13,9 +13,11 @@ echo "=== 沙藏学馆 更新开始 ==="
 # 更新前先备份持久化数据库。备份失败就停止，避免在没有恢复点的情况下重建容器。
 backup_dir="${SCHOLA_BACKUP_DIR:-$PWD/backups}"
 mkdir -p "$backup_dir"
+chmod 700 "$backup_dir"
 backup_stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 backup_file="$backup_dir/schola-data-preupdate-$backup_stamp.sqlite"
 backup_tmp="$(mktemp "$backup_dir/.schola-data-preupdate.XXXXXX")"
+chmod 600 "$backup_tmp"
 
 echo ">> 备份现有数据库..."
 if ! docker compose ps --status running -q schola | grep -q .; then
@@ -56,6 +58,8 @@ if [ ! -s "$backup_tmp" ]; then
   exit 1
 fi
 mv "$backup_tmp" "$backup_file"
+chmod 600 "$backup_file"
+find "$backup_dir" -maxdepth 1 -name 'schola-data-preupdate-*.sqlite' -mtime +30 -delete 2>/dev/null || true
 echo ">> 数据库备份完成：$backup_file"
 
 # 拉取最新代码（仅在是 git 仓库时）

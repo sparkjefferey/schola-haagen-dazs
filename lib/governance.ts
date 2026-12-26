@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 
 export function logAudit(actorId: number | null, action: string, target: string, detail = "") {
@@ -43,4 +43,12 @@ export function consumeInvite(code: string, kind: "admin" | "scholar"): boolean 
     )
     .run(normalized, kind, new Date().toISOString());
   return result.changes === 1;
+}
+
+/** 环境变量邀请码的常数时间比较：两侧先做 SHA-256 定长摘要再比对，避免长度与字节时序差异。 */
+export function safeEnvInvite(code: string, expected: string | undefined): boolean {
+  const trimmedExpected = expected?.trim();
+  if (!trimmedExpected || !code) return false;
+  const digest = (s: string) => createHash("sha256").update(s).digest();
+  return timingSafeEqual(digest(code), digest(trimmedExpected));
 }

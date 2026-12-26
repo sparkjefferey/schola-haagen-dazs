@@ -13,7 +13,7 @@ export const REGISTER_ERRORS: Record<string, RegisterErrorInfo> = {
     message: "用户名须为 2–20 位字母、数字、下划线或汉字。",
     field: "username",
   },
-  pass: { message: "密码至少 6 位。", field: "password" },
+  pass: { message: "密码至少 8 位，且不能为纯数字。", field: "password" },
   passspace: {
     message: "密码首尾不能有空格，请去掉首尾空格后再试。",
     field: "password",

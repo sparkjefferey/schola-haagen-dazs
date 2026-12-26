@@ -98,12 +98,12 @@ export async function arxivSearch(query: string, limit: number): Promise<PaperIt
 
 function decodeEnt(s: string): string {
   return s
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'");
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
 }
 
 function parseArxiv(xml: string): PaperItem[] {

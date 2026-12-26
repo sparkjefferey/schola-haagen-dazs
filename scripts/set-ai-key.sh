@@ -24,6 +24,13 @@ esac
 if [ -f .env ]; then
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   cp -a .env ".env.bak.${stamp}"
+  chmod 600 ".env.bak.${stamp}"
+  old_baks="$(ls -1t .env.bak.* 2>/dev/null | tail -n +4 || true)"
+  if [ -n "$old_baks" ]; then
+    printf '%s\n' "$old_baks" | while IFS= read -r f; do
+      [ -n "$f" ] && rm -f "$f"
+    done
+  fi
   echo ">> 已备份 .env → .env.bak.${stamp}"
   echo ">> 原有变量名（仅名字）：$(grep -oE '^[A-Z_]+' .env | sort -u | tr '\n' ' ')"
 else

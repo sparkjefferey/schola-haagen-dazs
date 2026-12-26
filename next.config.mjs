@@ -3,10 +3,11 @@
 // 安全响应头（ defense-in-depth；站点当前为 HTTP，HSTS 仅在有 HTTPS 时被浏览器采纳，提前写入无害）
 // dev 模式须放行 'unsafe-eval'：Next 的 react-refresh 运行时依赖它，
 // 否则整包客户端 JS 会在 CSP 处抛 EvalError、水合全灭（生产构建不含该运行时，不受影响）。
+// 'wasm-unsafe-eval'：pdf.js 的 JPEG2000/JBIG2/ICC 色管用 WASM 解码器（见上）
 const cspScriptSrc =
   process.env.NODE_ENV === "production"
-    ? "script-src 'self' 'unsafe-inline'"
-    : "script-src 'self' 'unsafe-inline' 'unsafe-eval'";
+    ? "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'"
+    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'";
 const securityHeaders = [
   {
     key: "Content-Security-Policy",
@@ -15,8 +16,6 @@ const securityHeaders = [
       // 注：Next.js App Router 注入的 RSC 引导脚本需要内联，故 script/style 暂含 'unsafe-inline'。
       // 后续可改用 nonce 进一步收紧（见待办）。
       cspScriptSrc,
-      // 'wasm-unsafe-eval'：pdf.js 的 JPEG2000/JBIG2/ICC 色管用 WASM 解码器（见上）
-      "'wasm-unsafe-eval'",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob:",
       "font-src 'self'",

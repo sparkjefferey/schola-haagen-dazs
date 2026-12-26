@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { Medallion } from "@/components/emblem";
 import { IonicColumn, Scroll, Amphora } from "@/components/decor";
-import { schoolYear } from "@/lib/format";
+import { FOUNDING } from "@/lib/format";
 import { getContentMap } from "@/lib/content";
 
 /** 轻量富文本：仅支持 **加粗**，安全无 HTML 注入（不 dangerouslySetInnerHTML）。 */
@@ -21,7 +21,6 @@ function renderRich(text: string): ReactNode {
 export const metadata: Metadata = { title: "学派志" };
 
 export default async function AboutPage() {
-  const year = schoolYear();
   const c = await getContentMap();
   return (
     <div>
@@ -37,7 +36,7 @@ export default async function AboutPage() {
           <div className="card">
             <h3>名从天降，物有其名</h3>
             <p>{renderRich(c.about_why_p1)}</p>
-            <p>{renderRich(c.about_why_p2.replace("{year}", String(year - 2)))}</p>
+            <p>{renderRich(c.about_why_p2.replace("{year}", String(FOUNDING.getFullYear())))}</p>
           </div>
           <div className="card" style={{ textAlign: "center" }}>
             <Amphora size={70} color="var(--maroon)" />
@@ -60,7 +59,7 @@ export default async function AboutPage() {
             <ul style={{ paddingLeft: 22, color: "var(--ink-soft)" }}>
               <li>凡发表于论文库之文，皆以学派创作者署名，作者自担其诚。</li>
               <li>引他人文句，必注明出处；大题必附提要。</li>
-              <li>论文一经刊出，可随时修订，学派存「修订之荣誉」。</li>
+              <li>论著须经掌门收稿、送审、录用方得刊印；收稿与退修期间可随时修订，学派存「修订之荣誉」。</li>
             </ul>
           </div>
           <div className="card">
@@ -74,7 +73,7 @@ export default async function AboutPage() {
           <div className="card">
             <h3>叁 · 立言</h3>
             <ul style={{ paddingLeft: 22, color: "var(--ink-soft)" }}>
-              <li>作者学榜按论著数与阅读量记功，供同侪瞻仰，亦当自勉。</li>
+              <li>作者学榜按论著数、阅读量与获墨银记功，供同侪瞻仰，亦当自勉。</li>
               <li>学派鼓励长文深耕，亦认可一句之悟：凡有证者，皆可立说。</li>
               <li>学派出游，以冰淇淋为牺牲之礼（蒙祭）。</li>
             </ul>
